@@ -15,6 +15,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
@@ -25,14 +26,32 @@ WEBSITES, WEBSITE_DELAY = 200, 0.2
 local = threading.local()
 
 
+def report_crash(kind, error, trace) -> None:
+    sys.__excepthook__(kind, error, trace)
+    line = traceback.extract_tb(trace)[-1]
+    output = getattr(error, "stderr", None) or b""
+    detail = f"{kind.__name__}: {error} at {line.name}:{line.lineno} {output.decode()[-500:]}"
+    print("::error title=Stress test crashed::" + detail.replace("\n", "%0A"))
+
+
+sys.excepthook = report_crash
+
+
 def call(method: str, path: str, body: dict | None = None, cookie: str = ""):
     """Returns (status, JSON, cookie, milliseconds). Each thread keeps one connection open."""
     if not hasattr(local, "connection"):
         local.connection = http.client.HTTPConnection("localhost", 8080, timeout=60)
     headers = {"Content-Type": "application/json", "Cookie": cookie, "X-Test-IP": str(uuid.uuid4())}
-    started = time.perf_counter()
-    local.connection.request(method, "/api" + path, json.dumps(body) if body else None, headers)
-    reply = local.connection.getresponse()
+    for attempt in (1, 2):
+        started = time.perf_counter()
+        try:
+            local.connection.request(method, "/api" + path, json.dumps(body) if body else None, headers)
+            reply = local.connection.getresponse()
+            break
+        except (http.client.RemoteDisconnected, ConnectionError):
+            local.connection.close()  # Nginx hangs up on quiet connections, so dial again
+            if attempt == 2:
+                raise
     data = reply.read()
     took = (time.perf_counter() - started) * 1000
     cookie = (reply.getheader("Set-Cookie") or "").split(";")[0]
@@ -84,15 +103,15 @@ def set_workers(count: int) -> None:
 
 
 def website_checks_per_second(workers: int, sites: list[tuple[str, int]]) -> float:
-    set_workers(0)
+    """Starts the workers on a full queue, and times how fast they empty it."""
     SlowWebsite.visits.clear()
-    for cookie, site in sites:  # changing the timing makes a check due right away
-        call("PATCH", f"/monitors/{site}", {"interval_seconds": 86400 - workers}, cookie)
     time.sleep(4)  # let the scheduler queue everything while no worker is running
     set_workers(workers)
     deadline = time.monotonic() + 120
     while len(SlowWebsite.visits) < len(sites) and time.monotonic() < deadline:
         time.sleep(0.2)
+    time.sleep(2)  # let the last visits finish
+    set_workers(0)
     visits = sorted(SlowWebsite.visits)
     assert len(visits) == len(sites), f"{len(visits)} of {len(sites)} websites were checked"
     return round((len(visits) - 1) / (visits[-1] - visits[0]), 1)
@@ -112,12 +131,16 @@ incidents = len(call("GET", f"/monitors/{race['id']}", cookie=race_owner)[1]["in
 website = http.server.ThreadingHTTPServer(("0.0.0.0", 9999), SlowWebsite)
 website.request_queue_size = 128
 threading.Thread(target=website.serve_forever, daemon=True).start()
+set_workers(0)
 sites = []
 for _ in range(WEBSITES // 50):
     cookie = sign_up()
     url = f"http://{HOST_FOR_CONTAINERS}:9999/"
     sites += [(cookie, add(cookie, kind="http", url=url)["id"]) for _ in range(50)]
-one, four = website_checks_per_second(1, sites), website_checks_per_second(4, sites)
+one = website_checks_per_second(1, sites)
+for cookie, site in sites:  # changing the timing makes a check due again right away
+    call("PATCH", f"/monitors/{site}", {"interval_seconds": 86000}, cookie)
+four = website_checks_per_second(4, sites)
 
 table = f"""| Test | Result |
 |---|---|

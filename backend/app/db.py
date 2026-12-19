@@ -27,7 +27,8 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
-engine = create_engine(settings.database_url, pool_pre_ping=True)
+# FastAPI handles up to 40 requests at once, so allow a connection for each.
+engine = create_engine(settings.database_url, pool_pre_ping=True, pool_size=20, max_overflow=20)
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
 
 if engine.dialect.name == "sqlite":

@@ -5,6 +5,8 @@ Overdue cron jobs are marked down right here, since that is only a database writ
 """
 
 import logging
+import signal
+import threading
 import time
 from datetime import datetime, timedelta
 
@@ -59,9 +61,12 @@ def delete_old_checks(db: Session) -> None:
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     start_http_server(settings.metrics_port)
+    # Docker sends SIGTERM to stop us. Finish the current round first.
+    stopping = threading.Event()
+    signal.signal(signal.SIGTERM, lambda *_: stopping.set())
     log.info("started")
     last_cleanup = float("-inf")
-    while True:
+    while not stopping.is_set():
         try:
             with SessionLocal() as db:
                 tick(db)

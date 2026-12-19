@@ -4,6 +4,8 @@ Run as many copies as you like; Redis gives each job to just one of them.
 """
 
 import logging
+import signal
+import threading
 import time
 
 from prometheus_client import start_http_server
@@ -54,8 +56,11 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)  # its logs include secret webhook URLs
     start_http_server(settings.metrics_port)
+    # Docker sends SIGTERM to stop us. Finish the current round first.
+    stopping = threading.Event()
+    signal.signal(signal.SIGTERM, lambda *_: stopping.set())
     log.info("started")
-    while True:
+    while not stopping.is_set():
         try:
             if job := jobs.next_job():
                 with SessionLocal() as db:
