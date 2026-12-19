@@ -1,0 +1,27 @@
+name: Stress test
+
+on:
+  workflow_dispatch: # run it by hand from the Actions tab
+  push:
+    branches: [main]
+    paths: [scripts/stress_test.py, .github/workflows/stress.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLIENT_IP_HEADER: x-test-ip # lets the test pose as many visitors
+      ALLOW_PRIVATE_TARGETS: "true" # the slow test website runs on this machine
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker compose up --build --detach --wait --wait-timeout 180
+      - name: Put it under load
+        run: |
+          gateway=$(docker network inspect jobpulse_default --format '{{(index .IPAM.Config 0).Gateway}}')
+          python3 scripts/stress_test.py "$gateway"
+      - if: failure()
+        run: docker compose logs --tail 60

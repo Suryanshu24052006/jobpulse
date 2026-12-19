@@ -4,6 +4,11 @@
 
 **Find out when a cron job or website quietly stops working.**
 
+### [Try the live demo](https://jobpulse-36r4.onrender.com)
+
+Click **Try the demo**, no sign-up needed. It runs on a free plan that sleeps when nobody is using it, so the
+first visit can take about a minute.
+
 ![Dashboard with one monitor down and four running](docs/dashboard.png)
 
 ## In 30 seconds
