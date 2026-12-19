@@ -33,6 +33,8 @@ Grafana and GitHub Actions.
 - **The whole stack gets tested, not just functions.** CI starts everything in Docker and signs up, adds
   monitors and waits for a failure to be caught.
   ([smoke_test.py](scripts/smoke_test.py))
+- **It has been put under load.** Four workers got through slow websites 3.9 times as fast as one.
+  ([results](#stress-test))
 
 I wrote down the reasoning, and what I'd do differently, in [docs/design.md](docs/design.md).
 
@@ -98,6 +100,29 @@ flowchart LR
 
 **New here? Read `backend/app/monitoring.py` first.** It's where a result becomes "up" or "down", and the
 rest of the code exists to feed it.
+
+## Stress test
+
+GitHub Actions starts the full Docker stack and puts it under load. These numbers are from
+[this run](https://github.com/Suryanshu24052006/jobpulse/actions/runs/50499016508):
+
+| Test | Result |
+|---|---|
+| 5,000 job pings, 20 at a time | 235 per second, 95% within 196 ms, no errors |
+| 500 loads of a 50-monitor dashboard, 10 at a time | 44 per second, 95% within 298 ms, no errors |
+| 100 failure reports for one job, 50 at a time | 1 incident opened, as it should be |
+| 200 websites that take 0.2 s to answer, 1 worker | 4.7 checks per second |
+| The same with 4 workers | 18.1 checks per second (3.9x) |
+
+**What it taught me.** The first measured run managed only 22 dashboard loads per second, because the page ran
+separate database queries for every monitor. It now uses a fixed handful, and the next run reached 44.
+
+**How far to trust it.** The app, the database and the load generator shared one machine with 4 CPU cores, and
+GitHub's machines vary: an earlier run handled 387 pings per second. The live demo is on a much smaller free
+plan and wasn't part of this test.
+
+The script is [stress_test.py](scripts/stress_test.py). To run it again, open **Actions → Stress test → Run
+workflow**.
 
 ## Useful commands
 
