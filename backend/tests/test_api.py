@@ -4,10 +4,11 @@ from datetime import timedelta
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 
 from app import jobs
 from app.config import Settings, settings
-from app.db import utcnow
+from app.db import engine, utcnow
 from app.frontend import serve_frontend
 from app.main import app
 from app.routes.events import stream
@@ -181,3 +182,17 @@ def test_one_person_cannot_use_up_the_demo(monkeypatch):
 
     assert [try_demo("1.1.1.1") for _ in range(6)] == [201] * 5 + [429]
     assert try_demo("2.2.2.2") == 201
+
+
+def test_dashboard_stays_quick_with_many_monitors(add, alice):
+    tokens = [add(name=f"Job {number}")["ping_token"] for number in range(12)]
+    for path in (f"{tokens[0]}/fail", tokens[0], tokens[1]):
+        alice.get(f"/api/ping/{path}")
+
+    queries = []
+    event.listen(engine, "before_cursor_execute", lambda *args: queries.append(args[2]))
+    first, second, third, *_ = alice.get("/api/monitors").json()
+    assert len(queries) <= 5  # not one or two for every monitor
+    assert [check["ok"] for check in first["recent"]] == [False, True]  # oldest first
+    assert len(second["recent"]) == 1 and third["recent"] == []
+    assert first["uptime_24h"] < 100 and second["uptime_24h"] == 100

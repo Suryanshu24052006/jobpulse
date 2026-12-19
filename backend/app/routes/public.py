@@ -59,11 +59,12 @@ def status_page(slug: str, db: DB):
         .where(Monitor.user_id == user.id, Monitor.is_public.is_(True))
         .order_by(Monitor.name)
     )
+    monitors = db.scalars(query).all()
+    incidents = incidents_since(db, monitors, now - week)
     page = []
-    for monitor in db.scalars(query).all():
+    for monitor in monitors:
         item = PublicMonitor.model_validate(monitor)
-        incidents = incidents_since(db, monitor, now - week)
-        item.uptime_7d = uptime_percent(monitor, incidents, now, week)
+        item.uptime_7d = uptime_percent(monitor, incidents[monitor.id], now, week)
         page.append(item)
     return page
 

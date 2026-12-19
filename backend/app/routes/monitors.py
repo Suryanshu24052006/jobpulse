@@ -1,8 +1,10 @@
+from collections import defaultdict
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, union_all
 from sqlalchemy.orm import Session
 
 from .. import jobs
@@ -25,36 +27,59 @@ router = APIRouter(prefix="/api/monitors", tags=["monitors"])
 MonitorId = Annotated[int, Path(ge=1, le=2**31 - 1)]
 
 
-def incidents_since(db: Session, monitor: Monitor, since: datetime) -> list[Incident]:
-    return list(
-        db.scalars(
-            select(Incident).where(
-                Incident.monitor_id == monitor.id,
-                or_(Incident.resolved_at.is_(None), Incident.resolved_at > since),
-            )
-        )
+def incidents_since(
+    db: Session, monitors: Sequence[Monitor], since: datetime
+) -> dict[int, list[Incident]]:
+    """Incidents that touch the period after `since`, grouped by monitor id."""
+    found = defaultdict(list)
+    query = select(Incident).where(
+        Incident.monitor_id.in_([monitor.id for monitor in monitors]),
+        or_(Incident.resolved_at.is_(None), Incident.resolved_at > since),
     )
+    for incident in db.scalars(query):
+        found[incident.monitor_id].append(incident)
+    return found
 
 
-def recent_checks(db: Session, monitor: Monitor, limit: int) -> list[CheckOut]:
-    """The latest checks, oldest first so charts read left to right."""
-    rows = db.scalars(
-        select(Check)
+def recent_checks(
+    db: Session, monitors: Sequence[Monitor], limit: int
+) -> dict[int, list[CheckOut]]:
+    """Each monitor's latest checks, oldest first so charts read left to right.
+
+    One small indexed lookup per monitor, glued together with UNION ALL so they
+    all travel to the database in a single query.
+    """
+    found = defaultdict(list)
+    lookups = [
+        select(Check.__table__)
         .where(Check.monitor_id == monitor.id)
         .order_by(Check.created_at.desc())
         .limit(limit)
-    ).all()
-    return [CheckOut.model_validate(row) for row in reversed(rows)]
+        .subquery()
+        .select()
+        for monitor in monitors
+    ]
+    if lookups:
+        rows = db.execute(union_all(*lookups)).all()
+        for row in sorted(rows, key=lambda row: row.created_at):
+            found[row.monitor_id].append(CheckOut.model_validate(row))
+    return found
 
 
 def describe[T: MonitorOut](
-    db: Session, monitor: Monitor, schema: type[T] = MonitorOut, checks: int = 30
-) -> T:
+    db: Session, monitors: Sequence[Monitor], schema: type[T] = MonitorOut, checks: int = 30
+) -> list[T]:
+    """Adds recent checks and uptime, with two queries however many monitors there are."""
     now, day = utcnow(), timedelta(days=1)
-    out = schema.model_validate(monitor)
-    out.recent = recent_checks(db, monitor, checks)
-    out.uptime_24h = uptime_percent(monitor, incidents_since(db, monitor, now - day), now, day)
-    return out
+    recent = recent_checks(db, monitors, checks)
+    incidents = incidents_since(db, monitors, now - day)
+    described = []
+    for monitor in monitors:
+        out = schema.model_validate(monitor)
+        out.recent = recent[monitor.id]
+        out.uptime_24h = uptime_percent(monitor, incidents[monitor.id], now, day)
+        described.append(out)
+    return described
 
 
 def get_own(db: Session, user: User, monitor_id: int, lock: bool = False) -> Monitor:
@@ -68,7 +93,7 @@ def get_own(db: Session, user: User, monitor_id: int, lock: bool = False) -> Mon
 @router.get("", response_model=list[MonitorOut])
 def list_monitors(user: CurrentUser, db: DB):
     query = select(Monitor).where(Monitor.user_id == user.id).order_by(Monitor.id)
-    return [describe(db, monitor) for monitor in db.scalars(query).all()]
+    return describe(db, db.scalars(query).all())
 
 
 @router.post("", status_code=201, response_model=MonitorOut)
@@ -82,13 +107,13 @@ def create_monitor(body: MonitorCreate, user: CurrentUser, db: DB):
     monitor.next_check_at = utcnow() if monitor.kind == "http" else None
     db.add(monitor)
     db.commit()
-    return describe(db, monitor)
+    return describe(db, [monitor])[0]
 
 
 @router.get("/{monitor_id}", response_model=MonitorDetail)
 def get_monitor(monitor_id: MonitorId, user: CurrentUser, db: DB):
     monitor = get_own(db, user, monitor_id)
-    out = describe(db, monitor, MonitorDetail, checks=100)
+    out = describe(db, [monitor], MonitorDetail, checks=100)[0]
     latest = (
         select(Incident)
         .where(Incident.monitor_id == monitor.id)
@@ -126,7 +151,7 @@ def update_monitor(monitor_id: MonitorId, body: MonitorUpdate, user: CurrentUser
             )
     db.commit()
     jobs.publish_change(user.id, monitor.id)
-    return describe(db, monitor)
+    return describe(db, [monitor])[0]
 
 
 @router.delete("/{monitor_id}", status_code=204)

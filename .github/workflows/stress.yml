@@ -4,7 +4,7 @@ on:
   workflow_dispatch: # run it by hand from the Actions tab
   push:
     branches: [main]
-    paths: [scripts/stress_test.py, .github/workflows/stress.yml]
+    paths: [backend/**, scripts/stress_test.py, .github/workflows/stress.yml]
 
 permissions:
   contents: read
