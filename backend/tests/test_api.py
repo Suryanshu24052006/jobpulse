@@ -1,11 +1,17 @@
 import asyncio
+from datetime import timedelta
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app import jobs
+from app.config import Settings, settings
+from app.db import utcnow
+from app.frontend import serve_frontend
 from app.main import app
 from app.routes.events import stream
+from app.seed import delete_old_visitors
 
 SITE = {"name": "Site", "kind": "http", "url": "https://example.com", "interval_seconds": 60}
 
@@ -115,3 +121,45 @@ def test_live_events_reach_only_their_owner():
         return ""
 
     assert asyncio.run(asyncio.wait_for(first_update(), 5)) == 'data: {"monitor_id": 10}\n\n'
+
+
+def test_demo_is_off_unless_enabled():
+    client = TestClient(app)
+    assert client.get("/api/auth/options").json() == {"demo": False}
+    assert client.post("/api/auth/demo").status_code == 404
+
+
+def test_each_demo_visitor_gets_a_private_account_that_expires(monkeypatch, alice, db):
+    monkeypatch.setattr(settings, "demo_mode", True)
+    first, second = TestClient(app), TestClient(app)
+    emails = {c.post("/api/auth/demo").json()["email"] for c in (first, second)}
+    assert len(emails) == 2
+    assert {m["status"] for m in first.get("/api/monitors").json()} == {"up", "down"}
+
+    delete_old_visitors(db, utcnow())
+    assert first.get("/api/me").status_code == 200
+    delete_old_visitors(db, utcnow() + timedelta(days=2))
+    assert first.get("/api/me").status_code == 401
+    assert alice.get("/api/me").status_code == 200  # real accounts stay
+
+
+def test_huge_id_is_rejected(alice):
+    assert alice.get("/api/monitors/99999999999999").status_code == 422
+
+
+def test_one_container_setup_serves_pages_safely(tmp_path):
+    (tmp_path / "site").mkdir()
+    (tmp_path / "site" / "index.html").write_text("the app")
+    (tmp_path / "secret.txt").write_text("secret")
+    site = FastAPI()
+    serve_frontend(site, str(tmp_path / "site"))
+    client = TestClient(site)
+    assert client.get("/monitors/3").text == "the app"
+    assert "Content-Security-Policy" in client.get("/").headers
+    assert "secret" not in client.get("/%2e%2e/secret.txt").text
+    assert client.get("/api/nope").status_code == 404
+
+
+def test_hosted_database_links_get_the_right_driver():
+    for link in ("postgres://u:p@h/d", "postgresql://u:p@h/d"):
+        assert Settings(database_url=link).database_url == "postgresql+psycopg://u:p@h/d"

@@ -37,6 +37,10 @@ def wait_for(what: str, ready, seconds: int = 40) -> None:
     sys.exit(f"FAIL {what}")
 
 
+with browser.open(BASE, timeout=10) as page:
+    assert b'id="root"' in page.read()
+print("ok   the website loads")
+
 email = f"smoke-{uuid.uuid4().hex[:8]}@example.com"
 call("POST", "/auth/register", {"email": email, "password": uuid.uuid4().hex})
 print("ok   sign up")

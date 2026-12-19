@@ -2,7 +2,9 @@ from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from .. import jobs
 from ..alerts import send_webhook
+from ..config import settings
 from ..models import User
 from ..schemas import Credentials, ProfileUpdate, UserOut
 from ..security import (
@@ -14,6 +16,7 @@ from ..security import (
     start_session,
     verify_password,
 )
+from ..seed import create_visitor
 
 router = APIRouter(prefix="/api", tags=["account"])
 
@@ -40,6 +43,25 @@ def login(body: Credentials, response: Response, db: DB):
     user = db.scalar(select(User).where(User.email == body.email.lower()))
     if not verify_password(user.password_hash if user else None, body.password):
         raise HTTPException(401, "Wrong email or password")
+    start_session(response, user)
+    return user
+
+
+@router.get("/auth/options")
+def login_options():
+    """Tells the login page whether to offer the demo."""
+    return {"demo": settings.demo_mode}
+
+
+@router.post(
+    "/auth/demo", status_code=201, response_model=UserOut, dependencies=[limit_by_ip("demo", 5)]
+)
+def start_demo(response: Response, db: DB):
+    if not settings.demo_mode:
+        raise HTTPException(404, "The demo is turned off")
+    if not jobs.allow("demo-total", limit=200, window_seconds=86400):
+        raise HTTPException(429, "The demo is busy today. You can still create an account.")
+    user = create_visitor(db)
     start_session(response, user)
     return user
 

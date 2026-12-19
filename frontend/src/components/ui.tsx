@@ -21,7 +21,7 @@ export function Notice({ children, className = "" }: { children: ReactNode; clas
 // Each status has its own symbol and word, so it never depends on colour alone.
 const BADGES: Record<Status, { symbol: string; label: string; look: string }> = {
   up: { symbol: "✓", label: "Up", look: "bg-up/10 text-up" },
-  down: { symbol: "✕", label: "Down", look: "bg-down text-white" },
+  down: { symbol: "✕", label: "Down", look: "bg-down text-paper" },
   pending: { symbol: "…", label: "Waiting", look: "bg-wait/10 text-wait" },
   paused: { symbol: "Ⅱ", label: "Paused", look: "bg-soft/10 text-soft" },
 };
@@ -77,11 +77,11 @@ export function CopyBox({ label, text }: { label: string; text: string }) {
   return (
     <div>
       <p className="text-sm font-medium">{label}</p>
-      <div className="mt-1 flex items-center gap-2 rounded-lg bg-ink py-1.5 pr-1.5 pl-3 text-white">
+      <div className="mt-1 flex items-center gap-2 rounded-lg bg-ink py-1.5 pr-1.5 pl-3 text-paper">
         <code className="min-w-0 flex-1 overflow-x-auto font-mono text-xs whitespace-nowrap">
           {text}
         </code>
-        <button onClick={copy} className="rounded-md bg-white/15 px-2.5 py-1 text-xs hover:bg-white/25">
+        <button onClick={copy} className="rounded-md bg-paper/15 px-2.5 py-1 text-xs hover:bg-paper/25">
           {button}
         </button>
       </div>

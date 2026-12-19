@@ -4,11 +4,31 @@
 
 **Find out when a cron job or website quietly stops working.**
 
-When a nightly backup breaks, nothing happens. No error page, no angry email. You find out the day you
-need the backup. JobPulse gives each job a private link to call when it finishes. If the call doesn't
-come, you get a message on Slack or Discord. It watches websites too.
-
 ![Dashboard with one monitor down and four running](docs/dashboard.png)
+
+## In 30 seconds
+
+**The problem.** When a nightly backup breaks, nothing happens. No error page, no angry email. You find out
+the day you need the backup.
+
+**What JobPulse does.** Each job calls a private link when it finishes. If the call doesn't come, you get a
+message on Slack or Discord. It watches websites too, and has a live dashboard and a public status page.
+
+**Built with** React, TypeScript, Tailwind, FastAPI, PostgreSQL, Redis, Docker Compose, Nginx, Prometheus,
+Grafana and GitHub Actions.
+
+**Parts worth a look**
+
+- **Slow websites don't hold anything up.** A scheduler decides what's due, and separate workers do the
+  waiting. You can add workers with one flag. ([scheduler](backend/app/scheduler.py), [worker](backend/app/worker.py))
+- **Two processes can't open the same incident twice.** Each one locks the monitor's row first.
+  ([monitoring.py](backend/app/monitoring.py))
+- **Users can't use it to poke around a private network.** It fetches addresses that strangers type in, so it
+  blocks private ones, including hostnames that secretly point to them. ([outbound.py](backend/app/outbound.py))
+- **Testing doesn't stop at unit tests.** CI starts the whole stack in Docker and uses it like a person would.
+  ([smoke_test.py](scripts/smoke_test.py))
+
+I wrote down the reasoning, and what I'd do differently, in [docs/design.md](docs/design.md).
 
 ## Run it
 
@@ -71,8 +91,7 @@ flowchart LR
 | GitHub Actions | Tests every pull request and push to `main`, then starts the full stack and uses it | `.github/workflows/ci.yml` |
 
 **New here? Read `backend/app/monitoring.py` first.** It's where a result becomes "up" or "down", and the
-rest of the code exists to feed it. [docs/design.md](docs/design.md) covers why things are built this way
-and what I'd change.
+rest of the code exists to feed it.
 
 ## Useful commands
 
@@ -111,9 +130,17 @@ npm run dev                       # terminal 4
 `pytest` runs the backend tests. They need neither Docker nor Redis. One
 test about row locks is skipped on SQLite and runs on PostgreSQL in CI.
 
-## Before you put it online
+## Put it online
 
-Copy `.env.example` to `.env`, then set `JWT_SECRET` and `POSTGRES_PASSWORD`. Put it behind HTTPS and set
+**For free, on Render.** Sign in to [Render](https://render.com) with GitHub, then click:
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Suryanshu24052006/jobpulse)
+
+It reads `render.yaml` and sets up the app, PostgreSQL and Redis. The free plan is fine for showing
+JobPulse to people, but not for relying on it. The app sleeps after 15 minutes without visitors, and
+nothing is checked while it sleeps. Render also deletes free databases after 30 days.
+
+**On your own server.** Copy `.env.example` to `.env`, then set `JWT_SECRET` and `POSTGRES_PASSWORD`. Put it behind HTTPS and set
 `COOKIE_SECURE=true`. If another proxy sits in front of Nginx, add these two lines to `nginx.conf` with that
 proxy's address. Without them, all visitors share one rate limit.
 

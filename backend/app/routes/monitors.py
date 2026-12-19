@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Path
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -20,6 +21,8 @@ from ..schemas import (
 from ..security import DB, CurrentUser
 
 router = APIRouter(prefix="/api/monitors", tags=["monitors"])
+# Postgres can't look up a number bigger than its id column holds.
+MonitorId = Annotated[int, Path(ge=1, le=2**31 - 1)]
 
 
 def incidents_since(db: Session, monitor: Monitor, since: datetime) -> list[Incident]:
@@ -82,7 +85,7 @@ def create_monitor(body: MonitorCreate, user: CurrentUser, db: DB):
 
 
 @router.get("/{monitor_id}", response_model=MonitorDetail)
-def get_monitor(monitor_id: int, user: CurrentUser, db: DB):
+def get_monitor(monitor_id: MonitorId, user: CurrentUser, db: DB):
     monitor = get_own(db, user, monitor_id)
     out = describe(db, monitor, MonitorDetail, checks=100)
     latest = (
@@ -96,7 +99,7 @@ def get_monitor(monitor_id: int, user: CurrentUser, db: DB):
 
 
 @router.patch("/{monitor_id}", response_model=MonitorOut)
-def update_monitor(monitor_id: int, body: MonitorUpdate, user: CurrentUser, db: DB):
+def update_monitor(monitor_id: MonitorId, body: MonitorUpdate, user: CurrentUser, db: DB):
     monitor = get_own(db, user, monitor_id, lock=True)
     changes = body.model_dump(exclude_unset=True)
     paused = changes.pop("paused", None)
@@ -126,7 +129,7 @@ def update_monitor(monitor_id: int, body: MonitorUpdate, user: CurrentUser, db: 
 
 
 @router.delete("/{monitor_id}", status_code=204)
-def delete_monitor(monitor_id: int, user: CurrentUser, db: DB):
+def delete_monitor(monitor_id: MonitorId, user: CurrentUser, db: DB):
     db.delete(get_own(db, user, monitor_id))
     db.commit()
     jobs.publish_change(user.id, monitor_id)

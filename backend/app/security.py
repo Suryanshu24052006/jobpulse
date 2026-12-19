@@ -61,7 +61,8 @@ CurrentUser = Annotated[User, Depends(current_user)]
 
 def limit_by_ip(name: str, limit: int, window_seconds: int = 60):
     def check(request: Request) -> None:
-        ip = request.client.host if request.client else "unknown"
+        ip = request.headers.get(settings.client_ip_header) if settings.client_ip_header else None
+        ip = ip or (request.client.host if request.client else "unknown")
         if not jobs.allow(f"{name}:{ip}", limit, window_seconds):
             raise HTTPException(429, "Too many requests, please wait a minute")
 

@@ -23,7 +23,7 @@ export default function StatusPage() {
       {monitors && (
         <>
           <h1
-            className={`rounded-xl px-6 py-5 text-xl font-semibold text-white ${down ? "bg-down" : "bg-up"}`}
+            className={`rounded-xl px-6 py-5 text-xl font-semibold text-paper ${down ? "bg-down" : "bg-up"}`}
           >
             {down
               ? `✕ ${down} ${down === 1 ? "service is" : "services are"} down`

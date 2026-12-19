@@ -1,0 +1,8 @@
+# Used when building deploy/Dockerfile
+.git
+**/node_modules
+**/dist
+**/.venv
+**/__pycache__
+**/*.db
+.env

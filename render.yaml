@@ -1,0 +1,38 @@
+# Tells Render (render.com) how to host JobPulse on its free plan.
+services:
+  - type: web
+    name: jobpulse
+    runtime: docker
+    plan: free
+    dockerfilePath: ./deploy/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: jobpulse-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: jobpulse-redis
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: DEMO_MODE
+        value: "true"
+      - key: CLIENT_IP_HEADER # Render sits behind Cloudflare, which sets this
+        value: cf-connecting-ip
+
+  - type: keyvalue
+    name: jobpulse-redis
+    plan: free
+    maxmemoryPolicy: noeviction
+    ipAllowList: [] # only reachable from inside Render
+
+databases:
+  - name: jobpulse-db
+    plan: free
+    ipAllowList: []

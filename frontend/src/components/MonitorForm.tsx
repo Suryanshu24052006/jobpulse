@@ -69,7 +69,7 @@ export default function MonitorForm({ monitor, onClose, onSaved }: Props) {
       ref={dialog}
       onClose={onClose}
       aria-labelledby="form-title"
-      className="m-auto w-full max-w-md rounded-xl p-6 text-ink backdrop:bg-ink/40"
+      className="m-auto w-full max-w-md rounded-xl p-6 bg-card text-ink backdrop:bg-black/50"
     >
       <form onSubmit={save} className="space-y-4">
         <h2 id="form-title" className="text-lg font-semibold">

@@ -1,5 +1,6 @@
 """All settings come from environment variables, with defaults that suit local development."""
 
+import re
 import secrets
 
 from pydantic import field_validator
@@ -22,10 +23,23 @@ class Settings(BaseSettings):
     # every user, or they could probe your private network.
     allow_private_targets: bool = False
 
+    # Shows a "Try the demo" button that makes a throwaway account.
+    demo_mode: bool = False
+
+    # Only for the one-container setup in deploy/.
+    static_dir: str = ""
+    client_ip_header: str = ""
+
     request_timeout_seconds: float = 10
     max_monitors_per_user: int = 50
     check_retention_days: int = 30
     metrics_port: int = 9100  # scheduler and worker only
+
+    @field_validator("database_url")
+    @classmethod
+    def use_psycopg(cls, value: str) -> str:
+        # Hosting services hand out postgres:// links, but SQLAlchemy wants the driver's name.
+        return re.sub(r"^postgres(ql)?://", "postgresql+psycopg://", value)
 
     @field_validator("jwt_secret")
     @classmethod

@@ -13,7 +13,24 @@
   --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, monospace;
 }
 
+/* Dark mode swaps the colours. Text on a coloured background uses `paper`, so it flips too. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-paper: #101715;
+    --color-card: #18211e;
+    --color-line: #2c3833;
+    --color-ink: #e8eeea;
+    --color-soft: #9aaaa3;
+    --color-up: #5fd39b;
+    --color-down: #ff8a7a;
+    --color-wait: #e3b653;
+  }
+}
+
 @layer base {
+  :root {
+    color-scheme: light dark;
+  }
   body {
     @apply bg-paper text-ink antialiased;
   }
@@ -32,14 +49,14 @@
     @apply rounded-xl border border-line bg-card;
   }
   .field {
-    @apply mt-1 block w-full rounded-lg border border-line bg-white px-3 py-2 text-sm;
+    @apply mt-1 block w-full rounded-lg border border-line bg-card px-3 py-2 text-sm;
   }
 }
 
 @utility button {
-  @apply inline-flex items-center justify-center rounded-lg border border-line bg-white px-3.5 py-2 text-sm font-medium hover:bg-paper disabled:opacity-50;
+  @apply inline-flex items-center justify-center rounded-lg border border-line bg-card px-3.5 py-2 text-sm font-medium hover:bg-paper disabled:opacity-50;
 }
 
 @utility button-main {
-  @apply inline-flex items-center justify-center rounded-lg border border-ink bg-ink px-3.5 py-2 text-sm font-medium text-white hover:bg-ink/85 disabled:opacity-50;
+  @apply inline-flex items-center justify-center rounded-lg border border-ink bg-ink px-3.5 py-2 text-sm font-medium text-paper hover:bg-ink/85 disabled:opacity-50;
 }

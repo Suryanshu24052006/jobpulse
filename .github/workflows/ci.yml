@@ -60,5 +60,13 @@ jobs:
       - run: docker compose --profile metrics up --build --detach --wait --wait-timeout 180
       - name: Use the running app
         run: python3 scripts/smoke_test.py http://localhost:8080
+      - name: The one-container setup works too
+        run: |
+          docker build --tag jobpulse-single --file deploy/Dockerfile .
+          docker run --detach --name single --network jobpulse_default --publish 10000:10000 \
+            --env DATABASE_URL=postgresql://jobpulse:jobpulse@db/postgres \
+            --env REDIS_URL=redis://redis:6379/1 --env DEMO_MODE=true jobpulse-single
+          timeout 60 sh -c 'until curl -fsS localhost:10000/api/health; do sleep 1; done'
+          python3 scripts/smoke_test.py http://localhost:10000
       - if: failure()
-        run: docker compose --profile metrics logs --tail 100
+        run: docker compose --profile metrics logs --tail 100; docker logs --tail 100 single

@@ -17,6 +17,7 @@ from .config import settings
 from .db import SessionLocal, utcnow
 from .models import Check, Monitor
 from .monitoring import record_result
+from .seed import delete_old_visitors
 
 log = logging.getLogger("scheduler")
 
@@ -66,6 +67,7 @@ def main() -> None:
                 tick(db)
                 if time.monotonic() - last_cleanup > 3600:
                     delete_old_checks(db)
+                    delete_old_visitors(db, utcnow())
                     last_cleanup = time.monotonic()
             metrics.queue_length.set(jobs.queue_length())
         except Exception:

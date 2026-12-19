@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api, errorText, type User } from "../api";
 import { Logo, Notice } from "../components/ui";
 
@@ -8,13 +8,23 @@ export default function AuthPage({ onSignIn }: { onSignIn: (user: User) => void 
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [hasDemo, setHasDemo] = useState(false);
 
-  async function submit(event: FormEvent) {
+  useEffect(() => {
+    api<{ demo: boolean }>("/auth/options")
+      .then((options) => setHasDemo(options.demo))
+      .catch(() => {}); // the login form still works without it
+  }, []);
+
+  function submit(event: FormEvent) {
     event.preventDefault();
+    void signIn(isNew ? "/auth/register" : "/auth/login", { email, password });
+  }
+
+  async function signIn(path: string, body?: unknown) {
     setBusy(true);
     try {
-      const path = isNew ? "/auth/register" : "/auth/login";
-      onSignIn(await api<User>(path, "POST", { email, password }));
+      onSignIn(await api<User>(path, "POST", body));
     } catch (problem) {
       setError(errorText(problem));
       setBusy(false);
@@ -32,10 +42,18 @@ export default function AuthPage({ onSignIn }: { onSignIn: (user: User) => void 
           Add one line to the end of your job. If it ever fails to check in on time, you get a
           message on Slack or Discord. You can watch websites too.
         </p>
-        <pre className="mt-8 overflow-x-auto rounded-lg bg-ink p-4 font-mono text-xs leading-6 text-white">
-          <span className="text-white/50"># one line at the end of your cron job{"\n"}</span>
+        <pre className="mt-8 overflow-x-auto rounded-lg bg-ink p-4 font-mono text-xs leading-6 text-paper">
+          <span className="text-paper/50"># one line at the end of your cron job{"\n"}</span>
           0 2 * * * ./backup.sh && curl -fsS your-ping-link
         </pre>
+        {hasDemo && (
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <button className="button" disabled={busy} onClick={() => signIn("/auth/demo")}>
+              Try the demo
+            </button>
+            <span className="text-sm text-soft">No sign-up. It's deleted after a day.</span>
+          </div>
+        )}
       </section>
 
       <form onSubmit={submit} className="card space-y-4 p-6">
