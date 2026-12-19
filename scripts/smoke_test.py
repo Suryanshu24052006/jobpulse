@@ -69,5 +69,6 @@ wait_for(
 wait_for(
     "a website that fails twice is marked down",
     lambda: call("GET", f"/monitors/{site['id']}")["status"] == "down",
+    seconds=75,  # the second try comes 30 seconds after the first
 )
 print("All good.")

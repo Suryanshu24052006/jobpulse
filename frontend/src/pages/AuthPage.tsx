@@ -26,11 +26,11 @@ export default function AuthPage({ onSignIn }: { onSignIn: (user: User) => void 
       <section>
         <Logo />
         <h1 className="mt-8 text-4xl leading-tight font-semibold tracking-tight text-balance">
-          Your backup job stopped three weeks ago. Did anyone notice?
+          Cron jobs fail quietly. JobPulse tells you.
         </h1>
         <p className="mt-4 max-w-md text-soft">
-          Cron jobs don't complain when they break. They just go quiet. JobPulse listens for that
-          silence, keeps an eye on your websites too, and messages you when something is wrong.
+          Add one line to the end of your job. If it ever fails to check in on time, you get a
+          message on Slack or Discord. You can watch websites too.
         </p>
         <pre className="mt-8 overflow-x-auto rounded-lg bg-ink p-4 font-mono text-xs leading-6 text-white">
           <span className="text-white/50"># one line at the end of your cron job{"\n"}</span>

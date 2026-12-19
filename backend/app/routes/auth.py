@@ -65,5 +65,5 @@ def update_me(body: ProfileUpdate, user: CurrentUser, db: DB):
 def test_alert(user: CurrentUser):
     if not user.alert_webhook:
         raise HTTPException(400, "Save a webhook URL first")
-    if not send_webhook(user.alert_webhook, "👋 Test alert from JobPulse. It works!", tries=1):
+    if not send_webhook(user.alert_webhook, "Test alert from JobPulse.", tries=1):
         raise HTTPException(502, "The webhook didn't accept the message. Check the URL.")

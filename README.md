@@ -31,9 +31,8 @@ Create codespace**. The whole stack starts there and opens in your browser.
 ## Try it in a minute
 
 1. Click **Add monitor**, then **A scheduled job**.
-2. Copy the link and call it: `curl http://localhost:8080/api/ping/<your-link>`. The page turns green
-   while you watch.
-3. Add `/fail` to the end and call it again. Now there's an incident.
+2. Copy the first command and run it in a terminal. The page turns green while you watch.
+3. Run the second command, the one ending in `/fail`. Now there's an incident.
 
 In a real crontab it looks like this:
 
@@ -69,7 +68,7 @@ flowchart LR
 | Scheduler | Every second, asks "what is due?" | `backend/app/scheduler.py` |
 | Worker | Visits websites, sends alerts | `backend/app/worker.py` |
 | Prometheus + Grafana | Charts about JobPulse itself | `monitoring/` |
-| GitHub Actions | Tests each push, then starts the full stack and uses it | `.github/workflows/ci.yml` |
+| GitHub Actions | Tests every pull request and push to `main`, then starts the full stack and uses it | `.github/workflows/ci.yml` |
 
 **New here? Read `backend/app/monitoring.py` first.** It's where a result becomes "up" or "down", and the
 rest of the code exists to feed it. [docs/design.md](docs/design.md) covers why things are built this way
@@ -101,19 +100,27 @@ python -m app.scheduler           # terminal 2
 METRICS_PORT=9101 python -m app.worker   # terminal 3
 ```
 
+In PowerShell, the last line is `$env:METRICS_PORT=9101; python -m app.worker`.
+
 ```bash
 cd frontend
 npm install
 npm run dev                       # terminal 4
 ```
 
-`pytest` runs the backend tests. They need neither Docker nor Redis.
+`pytest` runs the backend tests. They need neither Docker nor Redis. One
+test about row locks is skipped on SQLite and runs on PostgreSQL in CI.
 
 ## Before you put it online
 
 Copy `.env.example` to `.env`, then set `JWT_SECRET` and `POSTGRES_PASSWORD`. Put it behind HTTPS and set
-`COOKIE_SECURE=true`. If another proxy sits in front of Nginx, tell Nginx to trust that proxy's address,
-or every visitor will share one rate limit.
+`COOKIE_SECURE=true`. If another proxy sits in front of Nginx, add these two lines to `nginx.conf` with that
+proxy's address. Without them, all visitors share one rate limit.
+
+```nginx
+set_real_ip_from 10.0.0.1;
+real_ip_header X-Forwarded-For;
+```
 
 ## License
 

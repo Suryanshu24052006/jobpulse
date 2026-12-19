@@ -33,8 +33,8 @@ export default function StatusPage() {
             {monitors.length === 0 && (
               <li className="p-5 text-soft">Nothing has been shared here yet.</li>
             )}
-            {monitors.map((monitor) => (
-              <li key={monitor.name} className="flex items-center justify-between gap-4 px-5 py-4">
+            {monitors.map((monitor, index) => (
+              <li key={index} className="flex items-center justify-between gap-4 px-5 py-4">
                 <span>
                   <span className="block font-medium">{monitor.name}</span>
                   <span className="text-sm text-soft">

@@ -15,4 +15,4 @@ COPY app app
 RUN useradd --create-home jobpulse
 USER jobpulse
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--no-access-log"]

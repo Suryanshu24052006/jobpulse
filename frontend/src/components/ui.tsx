@@ -62,12 +62,16 @@ export function CheckBars({ checks, slots = 30 }: { checks: Check[]; slots?: num
 }
 
 export function CopyBox({ label, text }: { label: string; text: string }) {
-  const [copied, setCopied] = useState(false);
+  const [button, setButton] = useState("Copy");
 
   async function copy() {
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1500);
+    try {
+      await navigator.clipboard.writeText(text);
+      setButton("Copied");
+    } catch {
+      setButton("Copy it by hand"); // browsers only allow copying on HTTPS or localhost
+    }
+    window.setTimeout(() => setButton("Copy"), 2000);
   }
 
   return (
@@ -78,7 +82,7 @@ export function CopyBox({ label, text }: { label: string; text: string }) {
           {text}
         </code>
         <button onClick={copy} className="rounded-md bg-white/15 px-2.5 py-1 text-xs hover:bg-white/25">
-          {copied ? "Copied" : "Copy"}
+          {button}
         </button>
       </div>
     </div>

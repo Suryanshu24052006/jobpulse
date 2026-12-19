@@ -71,6 +71,10 @@ export async function api<T = void>(path: string, method = "GET", body?: unknown
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  // The login ran out while the page was open. Reloading brings back the login form.
+  if (response.status === 401 && path !== "/me" && !path.startsWith("/auth/")) {
+    window.location.reload();
+  }
   if (!response.ok) {
     throw new ApiError(response.status, readError(await response.json().catch(() => null)));
   }

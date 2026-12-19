@@ -43,6 +43,9 @@ alert while you were still editing your crontab.
 (`SELECT … FOR UPDATE`). Without that, a ping and a missed deadline landing together could open two
 incidents. The scheduler adds `SKIP LOCKED`, so a second scheduler would skip rows instead of waiting.
 
+**What happens when you pause something that's down?** Its incident closes, but no "back up" message goes
+out, because it isn't back up. You just stopped watching.
+
 **Why server-sent events and not WebSockets?** Updates only go one way. SSE is plain HTTP and the
 browser reconnects by itself.
 

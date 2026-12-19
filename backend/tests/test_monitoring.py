@@ -6,10 +6,10 @@ import pytest
 from sqlalchemy import select
 
 from app import alerts, jobs, outbound, worker
-from app.db import utcnow
+from app.db import SessionLocal, engine, utcnow
 from app.models import Check, Incident, Monitor
 from app.monitoring import lock_monitor, record_result, uptime_percent
-from app.scheduler import delete_old_checks, tick
+from app.scheduler import delete_old_checks, due, tick
 
 SITE = {"name": "Site", "kind": "http", "url": "https://example.com", "interval_seconds": 60}
 
@@ -59,6 +59,18 @@ def test_silent_job_goes_down_once_and_a_ping_fixes_it(add, alice, db):
 
     alice.post(f"/api/ping/{monitor['ping_token']}")
     assert alice.get(url).json()["status"] == "up"
+
+
+@pytest.mark.skipif(engine.dialect.name == "sqlite", reason="SQLite has no row locks")
+def test_scheduler_leaves_a_monitor_alone_while_a_ping_holds_it(add, alice, db):
+    monitor = add()
+    alice.get(f"/api/ping/{monitor['ping_token']}")
+    overdue = due("heartbeat", utcnow() + timedelta(days=2), limit=1)
+    with SessionLocal() as ping:
+        lock_monitor(ping, monitor["id"])
+        assert db.scalar(overdue) is None
+        ping.rollback()
+    assert db.scalar(overdue).id == monitor["id"]
 
 
 def test_job_can_report_its_own_failure(add, alice):

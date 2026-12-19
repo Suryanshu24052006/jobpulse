@@ -45,7 +45,7 @@ export default function LatencyChart({ checks }: { checks: Check[] }) {
         preserveAspectRatio="none"
         className="h-40 w-full overflow-visible"
         role="img"
-        aria-label={`Response times, averaging ${average} milliseconds`}
+        aria-label={`Response times of ${checks.length} checks. Average ${average} ms, slowest ${Math.max(...times)} ms, ${checks.filter((check) => !check.ok).length} failed.`}
         onMouseLeave={() => setHovered(null)}
         onMouseMove={(event) => {
           const box = event.currentTarget.getBoundingClientRect();
