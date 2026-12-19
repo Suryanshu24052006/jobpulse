@@ -1,0 +1,51 @@
+{
+  "uid": "jobpulse",
+  "title": "JobPulse",
+  "schemaVersion": 41,
+  "refresh": "10s",
+  "time": { "from": "now-30m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Website checks per minute",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "sum by (result) (rate(jobpulse_checks_total[2m])) * 60", "legendFormat": "{{result}}" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Jobs waiting in the queue",
+      "description": "If this keeps growing, add workers.",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "jobpulse_queue_length{job=\"scheduler\"}", "legendFormat": "waiting" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "API requests per second",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "sum by (status) (rate(jobpulse_requests_total[2m]))", "legendFormat": "HTTP {{status}}" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "API response time, 95th percentile",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "histogram_quantile(0.95, sum by (le) (rate(jobpulse_request_seconds_bucket[2m])))", "legendFormat": "p95" }
+      ]
+    }
+  ]
+}

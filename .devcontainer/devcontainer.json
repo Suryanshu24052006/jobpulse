@@ -1,0 +1,14 @@
+// Runs the whole stack in GitHub Codespaces, so Docker isn't needed on your own machine.
+{
+  "name": "JobPulse",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "postStartCommand": "docker compose --profile metrics up --build --detach --wait",
+  "forwardPorts": [8080, 3000],
+  "portsAttributes": {
+    "8080": { "label": "JobPulse", "onAutoForward": "openBrowser" },
+    "3000": { "label": "Grafana", "onAutoForward": "silent" }
+  }
+}

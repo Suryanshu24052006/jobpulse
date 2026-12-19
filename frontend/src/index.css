@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f5f6f3;
+  --color-card: #ffffff;
+  --color-line: #dfe3dc;
+  --color-ink: #16211d;
+  --color-soft: #5b6963;
+  --color-up: #1b7f52;
+  --color-down: #c2382b;
+  --color-wait: #8a6410;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, monospace;
+}
+
+@layer base {
+  body {
+    @apply bg-paper text-ink antialiased;
+  }
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-up);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-line bg-card;
+  }
+  .field {
+    @apply mt-1 block w-full rounded-lg border border-line bg-white px-3 py-2 text-sm;
+  }
+}
+
+@utility button {
+  @apply inline-flex items-center justify-center rounded-lg border border-line bg-white px-3.5 py-2 text-sm font-medium hover:bg-paper disabled:opacity-50;
+}
+
+@utility button-main {
+  @apply inline-flex items-center justify-center rounded-lg border border-ink bg-ink px-3.5 py-2 text-sm font-medium text-white hover:bg-ink/85 disabled:opacity-50;
+}

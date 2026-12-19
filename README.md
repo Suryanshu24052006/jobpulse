@@ -1,0 +1,120 @@
+# JobPulse
+
+[![CI](https://github.com/Suryanshu24052006/jobpulse/actions/workflows/ci.yml/badge.svg)](https://github.com/Suryanshu24052006/jobpulse/actions/workflows/ci.yml)
+
+**Find out when a cron job or website quietly stops working.**
+
+When a nightly backup breaks, nothing happens. No error page, no angry email. You find out the day you
+need the backup. JobPulse gives each job a private link to call when it finishes. If the call doesn't
+come, you get a message on Slack or Discord. It watches websites too.
+
+![Dashboard with one monitor down and four running](docs/dashboard.png)
+
+## Run it
+
+**On your machine.** You need Docker.
+
+```bash
+docker compose up --build
+```
+
+Open http://localhost:8080 and create an account. For a dashboard that already has some history, run this
+in a second terminal. It prints a login you can use:
+
+```bash
+docker compose exec api python -m app.seed
+```
+
+**In the cloud.** If you don't have Docker, open the repo on GitHub and choose **Code → Codespaces →
+Create codespace**. The whole stack starts there and opens in your browser.
+
+## Try it in a minute
+
+1. Click **Add monitor**, then **A scheduled job**.
+2. Copy the link and call it: `curl http://localhost:8080/api/ping/<your-link>`. The page turns green
+   while you watch.
+3. Add `/fail` to the end and call it again. Now there's an incident.
+
+In a real crontab it looks like this:
+
+```
+0 2 * * * ./backup.sh && curl -fsS https://your-domain/api/ping/<your-link>
+```
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    B[Browser] --> N[Nginx + React]
+    J[Your cron job] -- ping --> N
+    N -- /api --> A[FastAPI]
+    A --> P[(PostgreSQL)]
+    S[Scheduler] -- what is due? --> P
+    S -- adds jobs --> R[(Redis)]
+    R -- takes jobs --> W[Workers]
+    W -- visit --> I[Websites]
+    W -- alert --> D[Slack / Discord]
+    W -- results --> P
+    W -. something changed .-> R
+    R -. live update .-> A
+```
+
+| Piece | Its one job | Where to look |
+|---|---|---|
+| React + TypeScript + Tailwind | What you see | `frontend/src` |
+| Nginx | Serves the page and forwards `/api` | `frontend/nginx.conf` |
+| FastAPI | Accounts, monitors, pings | `backend/app/routes` |
+| PostgreSQL | Remembers everything | `backend/app/models.py` |
+| Redis | Job queue, live updates, rate limits | `backend/app/jobs.py` |
+| Scheduler | Every second, asks "what is due?" | `backend/app/scheduler.py` |
+| Worker | Visits websites, sends alerts | `backend/app/worker.py` |
+| Prometheus + Grafana | Charts about JobPulse itself | `monitoring/` |
+| GitHub Actions | Tests each push, then starts the full stack and uses it | `.github/workflows/ci.yml` |
+
+**New here? Read `backend/app/monitoring.py` first.** It's where a result becomes "up" or "down", and the
+rest of the code exists to feed it. [docs/design.md](docs/design.md) covers why things are built this way
+and what I'd change.
+
+## Useful commands
+
+```bash
+docker compose up --build --scale worker=3          # three workers
+docker compose --profile metrics up --build         # adds Grafana at localhost:3000
+python scripts/smoke_test.py http://localhost:8080  # tests a running copy from the outside
+docker compose down                                 # stop (add -v to delete the data too)
+```
+
+The API docs are at http://localhost:8080/api/docs.
+
+## Work on the code
+
+Start Redis (`docker run -p 6379:6379 redis:7-alpine`), then use one terminal for each of these. Without
+other settings, the backend keeps its data in a local SQLite file.
+
+```bash
+cd backend
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt
+alembic upgrade head
+uvicorn app.main:app --reload     # terminal 1
+python -m app.scheduler           # terminal 2
+METRICS_PORT=9101 python -m app.worker   # terminal 3
+```
+
+```bash
+cd frontend
+npm install
+npm run dev                       # terminal 4
+```
+
+`pytest` runs the backend tests. They need neither Docker nor Redis.
+
+## Before you put it online
+
+Copy `.env.example` to `.env`, then set `JWT_SECRET` and `POSTGRES_PASSWORD`. Put it behind HTTPS and set
+`COOKIE_SECURE=true`. If another proxy sits in front of Nginx, tell Nginx to trust that proxy's address,
+or every visitor will share one rate limit.
+
+## License
+
+MIT
