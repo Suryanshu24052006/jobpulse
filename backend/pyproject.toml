@@ -12,3 +12,4 @@ ignore = ["S311"] # random is only used for demo data
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."] # so a plain `pytest` can find the app folder
