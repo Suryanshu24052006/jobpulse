@@ -21,6 +21,10 @@ class User(Base):
     )
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
+    @property
+    def is_demo(self) -> bool:
+        return self.email.startswith("demo-") and self.email.endswith("@example.com")
+
 
 class Monitor(Base):
     __tablename__ = "monitors"

@@ -17,7 +17,7 @@ message on Slack or Discord. It watches websites too, and has a live dashboard a
 **Built with** React, TypeScript, Tailwind, FastAPI, PostgreSQL, Redis, Docker Compose, Nginx, Prometheus,
 Grafana and GitHub Actions.
 
-**Parts worth a look**
+**Where to look in the code**
 
 - **Slow websites don't hold anything up.** A scheduler decides what's due, and separate workers do the
   waiting. You can add workers with one flag. ([scheduler](backend/app/scheduler.py), [worker](backend/app/worker.py))
@@ -25,7 +25,8 @@ Grafana and GitHub Actions.
   ([monitoring.py](backend/app/monitoring.py))
 - **Users can't use it to poke around a private network.** It fetches addresses that strangers type in, so it
   blocks private ones, including hostnames that secretly point to them. ([outbound.py](backend/app/outbound.py))
-- **Testing doesn't stop at unit tests.** CI starts the whole stack in Docker and uses it like a person would.
+- **The whole stack gets tested, not just functions.** CI starts everything in Docker and signs up, adds
+  monitors and waits for a failure to be caught.
   ([smoke_test.py](scripts/smoke_test.py))
 
 I wrote down the reasoning, and what I'd do differently, in [docs/design.md](docs/design.md).
@@ -103,6 +104,9 @@ docker compose down                                 # stop (add -v to delete the
 ```
 
 The API docs are at http://localhost:8080/api/docs.
+
+Settings live in [.env.example](.env.example), each with a short explanation. For example, `DEMO_MODE=true`
+adds the "Try the demo" button.
 
 ## Work on the code
 

@@ -25,7 +25,7 @@ router = APIRouter(prefix="/api", tags=["account"])
     "/auth/register",
     status_code=201,
     response_model=UserOut,
-    dependencies=[limit_by_ip("register", 10)],
+    dependencies=[limit_by_ip("register", 10, 3600)],
 )
 def register(body: Credentials, response: Response, db: DB):
     user = User(email=body.email.lower(), password_hash=hasher.hash(body.password))
@@ -54,7 +54,10 @@ def login_options():
 
 
 @router.post(
-    "/auth/demo", status_code=201, response_model=UserOut, dependencies=[limit_by_ip("demo", 5)]
+    "/auth/demo",
+    status_code=201,
+    response_model=UserOut,
+    dependencies=[limit_by_ip("demo", 5, 3600)],
 )
 def start_demo(response: Response, db: DB):
     if not settings.demo_mode:

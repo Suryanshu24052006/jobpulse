@@ -11,6 +11,7 @@ from app.db import utcnow
 from app.frontend import serve_frontend
 from app.main import app
 from app.routes.events import stream
+from app.scheduler import tick
 from app.seed import delete_old_visitors
 
 SITE = {"name": "Site", "kind": "http", "url": "https://example.com", "interval_seconds": 60}
@@ -136,6 +137,12 @@ def test_each_demo_visitor_gets_a_private_account_that_expires(monkeypatch, alic
     assert len(emails) == 2
     assert {m["status"] for m in first.get("/api/monitors").json()} == {"up", "down"}
 
+    # The samples stay as they are, and a visitor can only add a few more.
+    tick(db, now=utcnow() + timedelta(hours=20))
+    assert jobs.queue_length() == 0
+    codes = [first.post("/api/monitors", json=SITE).status_code for _ in range(6)]
+    assert codes == [201] * 5 + [400]
+
     delete_old_visitors(db, utcnow())
     assert first.get("/api/me").status_code == 200
     delete_old_visitors(db, utcnow() + timedelta(days=2))
@@ -163,3 +170,14 @@ def test_one_container_setup_serves_pages_safely(tmp_path):
 def test_hosted_database_links_get_the_right_driver():
     for link in ("postgres://u:p@h/d", "postgresql://u:p@h/d"):
         assert Settings(database_url=link).database_url == "postgresql+psycopg://u:p@h/d"
+
+
+def test_one_person_cannot_use_up_the_demo(monkeypatch):
+    monkeypatch.setattr(settings, "demo_mode", True)
+    monkeypatch.setattr(settings, "client_ip_header", "x-real-visitor")
+
+    def try_demo(ip: str) -> int:
+        return TestClient(app).post("/api/auth/demo", headers={"x-real-visitor": ip}).status_code
+
+    assert [try_demo("1.1.1.1") for _ in range(6)] == [201] * 5 + [429]
+    assert try_demo("2.2.2.2") == 201

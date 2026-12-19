@@ -13,7 +13,9 @@ from .db import get_db, utcnow
 from .models import User
 
 COOKIE = "jobpulse_session"
-hasher = PasswordHasher()
+# OWASP's recommended settings. The library's default uses 64 MB per login, which is
+# a lot for a small server when several people log in at once.
+hasher = PasswordHasher(time_cost=2, memory_cost=19456, parallelism=1)
 # Checked when the email is unknown, so both cases take the same time and
 # nobody can find out which emails have accounts by timing the login.
 DUMMY_HASH = hasher.hash("not a real password")
@@ -64,6 +66,6 @@ def limit_by_ip(name: str, limit: int, window_seconds: int = 60):
         ip = request.headers.get(settings.client_ip_header) if settings.client_ip_header else None
         ip = ip or (request.client.host if request.client else "unknown")
         if not jobs.allow(f"{name}:{ip}", limit, window_seconds):
-            raise HTTPException(429, "Too many requests, please wait a minute")
+            raise HTTPException(429, "Too many requests, please try again later")
 
     return Depends(check)

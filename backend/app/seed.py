@@ -46,7 +46,8 @@ def create_demo_user(db: Session, email: str, password: str) -> User:
             status="down" if down_since else "up",
             created_at=now - timedelta(days=1),
             last_checked_at=now,
-            next_check_at=now + step + timedelta(minutes=10),
+            # Leave the samples alone. Nobody pings the jobs, so they would soon look broken.
+            next_check_at=now + timedelta(days=2),
         )
         db.add(monitor)
         db.flush()

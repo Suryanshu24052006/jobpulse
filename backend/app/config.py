@@ -32,6 +32,7 @@ class Settings(BaseSettings):
 
     request_timeout_seconds: float = 10
     max_monitors_per_user: int = 50
+    max_monitors_per_demo: int = 10
     check_retention_days: int = 30
     metrics_port: int = 9100  # scheduler and worker only
 

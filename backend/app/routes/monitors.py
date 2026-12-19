@@ -74,8 +74,9 @@ def list_monitors(user: CurrentUser, db: DB):
 @router.post("", status_code=201, response_model=MonitorOut)
 def create_monitor(body: MonitorCreate, user: CurrentUser, db: DB):
     count = db.scalar(select(func.count(Monitor.id)).where(Monitor.user_id == user.id))
-    if count >= settings.max_monitors_per_user:
-        raise HTTPException(400, f"You can have up to {settings.max_monitors_per_user} monitors")
+    limit = settings.max_monitors_per_demo if user.is_demo else settings.max_monitors_per_user
+    if count >= limit:
+        raise HTTPException(400, f"You can have up to {limit} monitors")
     monitor = Monitor(user_id=user.id, **body.model_dump())
     # Check websites right away. A cron job's clock starts at its first ping.
     monitor.next_check_at = utcnow() if monitor.kind == "http" else None
